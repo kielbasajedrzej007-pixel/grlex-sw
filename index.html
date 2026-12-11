@@ -29,10 +29,10 @@ h2{font-size:19px;margin:22px 0 12px}.muted{color:var(--muted)}.small{font-size:
 .notice{background:#edf5ff;border:1px solid #d5e6ff;color:#21456f;border-radius:12px;padding:11px;font-size:12px;line-height:1.45;margin:12px 0}
 .onlineResult{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;margin:9px 0}.onlineResult h3{font-size:14px;margin:0 0 7px}.onlineResult p{font-size:12px;color:var(--muted);margin:4px 0}.onlineResult .actions{margin-top:9px}
 #readerText{white-space:pre-wrap;line-height:1.55;max-height:60vh;overflow:auto;font-size:14px}
-.pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}
-.pdf-frame{height:72vh;overflow:auto;background:#e8edf3;padding:8px}
-.pdf-page{position:relative;margin:12px auto;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden}
-.pdf-page canvas{display:block;width:100%;height:auto}
+.pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}.pdf-zoom{display:flex;align-items:center;gap:7px;width:100%;font-size:12px;color:#334155}.pdf-zoom input{flex:1;min-width:110px;width:auto;padding:0;accent-color:#172b46}.pdf-zoom-value{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.pdf-frame{height:68vh;max-height:680px;overflow:auto;overflow-x:auto;overflow-y:auto;background:#e8edf3;padding:8px;overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#718096 #dce3eb}
+.pdf-page{position:relative;margin:12px auto;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none}
+.pdf-page canvas{display:block;max-width:none;height:auto}
 .pdf-text-layer{position:absolute;inset:0;overflow:hidden;user-select:text}
 .pdf-text-layer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;line-height:1}
 .pdf-text-layer span.hit{background:#ffeb3b;color:transparent;outline:1px solid #e0a800}
@@ -118,23 +118,33 @@ async function openDoc(id, query='', preferredPage=1){
  let d=docs.find(x=>x.id===id);if(!d)return;activeDoc=d;
  const isPdf=d.type==='application/pdf'||(d.filename||'').toLowerCase().endsWith('.pdf');
  if(!isPdf){show(`<h2>${esc(d.name)}</h2><div class="notice">Dokument nie jest oryginalnym PDF-em i nie będzie wyświetlany jako akt prawny.</div><button id="readerClose">Wróć</button>`);$('readerClose').onclick=hide;return;}
- show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><button class="secondary" id="pdfPrev">Poprzednia</button><span id="pdfPageLabel">Ładowanie…</span><button class="secondary" id="pdfNext">Następna</button><button class="ghost" id="pdfZoomOut">−</button><button class="ghost" id="pdfZoomIn">＋</button></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
+ show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><button class="secondary" id="pdfPrev">Poprzednia</button><span id="pdfPageLabel">Ładowanie…</span><button class="secondary" id="pdfNext">Następna</button><div class="pdf-zoom"><span>Pomniejsz</span><input id="pdfZoom" type="range" min="50" max="200" step="5" value="100" aria-label="Powiększenie PDF"><span>Powiększ</span><span class="pdf-zoom-value" id="pdfZoomValue">100%</span></div></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
  $('readerClose').onclick=hide;$('readerShare').onclick=()=>shareDoc(id);
  if(!window.pdfjsLib){$('pdfPageLabel').textContent='Czytnik PDF niedostępny — sprawdź internet.';return;}
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:await d.blob.arrayBuffer()}).promise;}catch(e){$('pdfPageLabel').textContent='Błąd PDF: '+e.message;return;}
- let pageNo=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1)),scale=1.15,busy=false;
- const frame=$('pdfFrame'),pages=$('pdfPages');
+ let pageNo=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1)),fitScale=1,scale=1,busy=false;
+ const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom'),zoomValue=$('pdfZoomValue');
+ const firstPage=await pdf.getPage(pageNo);
+ const firstViewport=firstPage.getViewport({scale:1});
+ fitScale=Math.min(1.15,Math.max(.35,(frame.clientWidth-16)/firstViewport.width));
+ function setZoom(v){scale=fitScale*(Number(v)/100);zoom.value=String(v);zoomValue.textContent=v+'%';}
+ setZoom(100);
  async function draw(n){
   if(busy)return;busy=true;pageNo=n;$('pdfPageLabel').textContent=`Strona ${n} z ${pdf.numPages}`;pages.innerHTML='';
-  let page=await pdf.getPage(n),vp=page.getViewport({scale}),wrap=document.createElement('div');wrap.className='pdf-page';wrap.style.width=vp.width+'px';wrap.style.height=vp.height+'px';
-  let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=vp.width;canvas.height=vp.height;wrap.appendChild(canvas);pages.appendChild(wrap);await page.render({canvasContext:ctx,viewport:vp}).promise;
-  let tc=await page.getTextContent(),layer=document.createElement('div');layer.className='pdf-text-layer';wrap.appendChild(layer);
-  for(let it of tc.items){if(!it.str)continue;let tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*scale)+'px';sp.style.height=(it.height*scale)+'px';if(query&&it.str.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))sp.classList.add('hit');layer.appendChild(sp);}
-  busy=false;frame.scrollTop=0;
+  try{
+   let page=await pdf.getPage(n),vp=page.getViewport({scale}),wrap=document.createElement('div');wrap.className='pdf-page';wrap.style.width=vp.width+'px';wrap.style.height=vp.height+'px';
+   let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+   canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=vp.width+'px';canvas.style.height=vp.height+'px';wrap.appendChild(canvas);pages.appendChild(wrap);
+   await page.render({canvasContext:ctx,viewport:vp,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
+   let tc=await page.getTextContent(),layer=document.createElement('div');layer.className='pdf-text-layer';wrap.appendChild(layer);
+   for(let it of tc.items){if(!it.str)continue;let tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*scale)+'px';sp.style.height=(it.height*scale)+'px';if(query&&it.str.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))sp.classList.add('hit');layer.appendChild(sp);}
+   frame.scrollTop=0;frame.scrollLeft=0;
+  }catch(e){$('pdfPageLabel').textContent='Nie udało się wyrenderować strony: '+e.message;}
+  finally{busy=false;}
  }
  $('pdfPrev').onclick=()=>draw(Math.max(1,pageNo-1));$('pdfNext').onclick=()=>draw(Math.min(pdf.numPages,pageNo+1));
- $('pdfZoomIn').onclick=()=>{scale=Math.min(2.2,scale+.15);draw(pageNo)};$('pdfZoomOut').onclick=()=>{scale=Math.max(.65,scale-.15);draw(pageNo)};
+ zoom.oninput=()=>{setZoom(zoom.value);draw(pageNo)};
  await draw(pageNo);
 }
 async function shareBlob(blob,name,type){let file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);alert('Plik pobrany. Możesz go teraz wysłać z telefonu.');}

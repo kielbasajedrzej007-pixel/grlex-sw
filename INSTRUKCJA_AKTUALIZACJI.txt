@@ -1,14 +1,8 @@
-GRLEX SW — POPRAWKA WYMUSZAJĄCA AKTUALIZACJĘ
+GRLEX SW — poprawka czytnika PDF
 
 1. W repozytorium GitHub otwórz Upload files.
-2. Prześlij i zastąp pliki: index.html oraz sw.js.
-3. Wybierz Commit directly to the main branch i zatwierdź.
-4. Poczekaj na zielony status Pages build and deployment.
-5. Zamknij całkowicie aplikację GRLEX SW i kartę Chrome.
-6. Otwórz Chrome i wejdź na https://kielbasajedrzej007-pixel.github.io/grlex-sw/
-7. Odśwież stronę, a następnie uruchom aplikację ponownie.
+2. Prześlij WYŁĄCZNIE index.html oraz sw.js z tego folderu do głównego katalogu repozytorium.
+3. Zatwierdź przez Commit changes (bez tworzenia nowej gałęzi).
+4. Po zielonym wdrożeniu zamknij GRLEX SW, otwórz stronę GitHub Pages w Chrome i odśwież ją, a następnie ponownie uruchom aplikację.
 
-Ta poprawka nie usuwa dokumentów ani katalogów z lokalnej biblioteki.
-Po aktualizacji otwórz dokument z biblioteki. Jeśli jest oryginalnym PDF-em,
-powinien pojawić się czytnik stron PDF. Jeśli dokument jest zapisany wyłącznie
-jako tekst, trzeba będzie pobrać/importować oryginalny plik PDF.
+Poprawka zwiększa rozdzielczość renderowania PDF (uwzględnia gęstość ekranu telefonu), dodaje suwak powiększenia i przewijanie poziome/pionowe. Nie usuwa dokumentów ani katalogów.
