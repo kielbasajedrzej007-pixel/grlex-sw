@@ -1,0 +1,24 @@
+GRLEX SW – aktualizacja funkcji (bez usuwania danych)
+
+Wgraj zawartość tego folderu do głównego katalogu repozytorium GitHub Pages, zastępując istniejące pliki o tych samych nazwach:
+- index.html
+- manifest.webmanifest
+- sw.js
+- icon-192.png i icon-512.png (jeżeli GitHub pozwala, pozostaw obecne, jeśli są identyczne)
+
+Nie usuwaj repozytorium ani danych witryny w telefonie. Nie odinstalowuj aplikacji. Baza IndexedDB używa tej samej nazwy (grlex-sw-db), więc istniejące dokumenty i zakładki pozostają na telefonie.
+
+Nowe funkcje:
+1. Kontrola aktów pobranych z ELI przy uruchomieniu aplikacji, ręcznie przyciskiem „Sprawdź teraz” oraz okresowo co 6 godzin, gdy aplikacja pozostaje otwarta i widoczna.
+2. Status, data zmiany, informacja o uchyleniu/wygaśnięciu i tekstach jednolitych; przy wykrytej zmianie możliwość pobrania aktualnej wersji.
+3. Powiadomienia przeglądarki po udzieleniu zgody. Powiadomienia nie są gwarantowane, gdy aplikacja jest zamknięta.
+4. Wyszukiwanie w treści, żółte podświetlenie szukanego słowa/frazy i próba wskazania art., §, ust., pkt, lit.
+5. Każdy wynik ELI ma osobny wybór katalogu docelowego.
+6. Możliwość wklejenia linku ELI i pobrania aktu do wybranego katalogu.
+
+Ograniczenia:
+- Monitorowanie obejmuje akty zapisane z ELI i mające identyfikator ELI. Własne pliki i akty z innych źródeł nie są automatycznie monitorowane.
+- Sprawdzanie nie działa niezawodnie w tle, gdy aplikacja jest zamknięta; Android może wstrzymać PWA.
+- Lokalizacja artykułu/paragrafu jest automatycznie rozpoznawana z tekstu i może wymagać weryfikacji. Skanowane PDF bez warstwy tekstowej wymagają OCR.
+- Bezpośredni import z Google jest obsługiwany dla linków ELI; dowolne strony mogą blokować pobieranie między domenami. Dla takich stron pobierz plik i dodaj go standardowo w GRLEX SW.
+- Zawsze weryfikuj tekst w urzędowym publikatorze.
