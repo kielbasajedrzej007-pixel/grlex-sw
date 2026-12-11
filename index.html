@@ -13,7 +13,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{background:var(--navy);color:white;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;position:sticky;top:0;z-index:5;box-shadow:0 3px 12px #10243b22}
 .brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border:1px solid #ffffff55;border-radius:12px;display:grid;place-items:center;font-size:23px}.brand h1{font-size:21px;margin:0;letter-spacing:.5px}.brand small{color:#cbd7e6;font-size:11px;letter-spacing:1.2px}
-main{max-width:760px;margin:auto;padding:17px 15px 95px}.searchbox{display:flex;gap:8px;margin-top:18px}.searchbox input{flex:1}
+main{max-width:760px;margin:auto;padding:17px 15px 95px}.searchbox{display:flex;gap:8px;margin-top:18px;align-items:center}.searchbox input{flex:1;min-width:0}.searchbox.search-done input,.searchbox.search-done #runSearch,.searchbox.search-done #clearSearch{display:none!important}.searchbox.search-done #editSearch{display:inline-flex!important}
 input,select,textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px 13px;background:white;color:var(--text);font:inherit;min-width:0}
 button{border:0;border-radius:11px;padding:11px 14px;font:600 14px system-ui;cursor:pointer;background:var(--navy);color:white}
 button.secondary{background:#e9eef5;color:var(--navy)}button.ghost{background:transparent;color:var(--navy);border:1px solid var(--line)}button.danger{background:#fff0ef;color:var(--danger)}button:disabled{opacity:.45}
@@ -30,13 +30,13 @@ h2{font-size:19px;margin:22px 0 12px}.muted{color:var(--muted)}.small{font-size:
 .onlineResult{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;margin:9px 0}.onlineResult h3{font-size:14px;margin:0 0 7px}.onlineResult p{font-size:12px;color:var(--muted);margin:4px 0}.onlineResult .actions{margin-top:9px}
 #readerText{white-space:pre-wrap;line-height:1.55;max-height:60vh;overflow:auto;font-size:14px}
 .pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}
-.pdf-frame{height:65vh;min-height:320px;overflow:auto;overflow-x:auto;overflow-y:auto;background:#e8edf3;padding:8px;overscroll-behavior:contain;border:1px solid #cbd5e1;scrollbar-width:thin;scrollbar-color:#64748b #dbe3ec}
-.pdf-page{position:relative;margin:12px auto;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none}
+.pdf-frame{height:68vh;min-height:360px;overflow-y:auto;overflow-x:hidden;background:#e8edf3;padding:8px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;border:1px solid #cbd5e1;border-radius:8px}
+.pdf-page{position:relative;margin:12px auto 18px;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none;max-width:none}.pdf-page-placeholder{background:#fff;margin:12px auto 18px;box-shadow:0 2px 12px #172b4622;border-radius:1px}.pdf-hit-box{position:absolute;background:rgba(255,224,64,.34);border:1px solid rgba(180,130,0,.32);border-radius:2px;pointer-events:none;z-index:3}
 .pdf-page canvas{display:block;max-width:none;height:auto}
 .pdf-text-layer{position:absolute;inset:0;overflow:hidden;user-select:text;pointer-events:none}
 .pdf-text-layer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;line-height:1}
 .pdf-text-layer span.hit{background:rgba(255,235,59,.22);color:transparent;outline:1px solid rgba(224,168,0,.45)}
-.pdf-controls{display:grid;grid-template-columns:1fr;gap:5px;margin:6px 0 10px;padding:8px;background:#f1f5f9;border-radius:10px}
+.pdf-controls{display:flex;align-items:center;gap:8px;margin:6px 0 10px;padding:8px;background:#f1f5f9;border-radius:10px}.pdf-controls label{flex:1;display:flex;align-items:center;gap:8px;font-size:12px;color:#334155}.pdf-controls input{flex:1;min-width:80px;accent-color:#172b46}.pdf-controls output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
 .pdf-controls label{display:flex;align-items:center;gap:8px;font-size:12px;color:#334155}
 .pdf-controls input{flex:1;min-width:80px;accent-color:#172b46}
 .pdf-controls output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
@@ -48,7 +48,7 @@ footer{text-align:center;color:#8a96a7;font-size:11px;margin-top:25px}
 <body>
 <header>
  <div class="brand"><div class="logo">⚖</div><div><h1>GRLEX SW</h1><small>PRYWATNA BIBLIOTEKA PRAWA</small></div></div>
- <div class="searchbox"><input id="search" placeholder="Szukaj słowa, frazy lub artykułu…" autocomplete="off"><button id="clearSearch" class="secondary">✕</button></div>
+ <div class="searchbox" id="searchBox"><input id="search" placeholder="Szukaj słowa, frazy lub artykułu…" autocomplete="off"><button id="runSearch" class="secondary">Szukaj</button><button id="clearSearch" class="secondary">✕</button><button id="editSearch" class="secondary" style="display:none">Zmień wyszukiwanie</button></div>
 </header>
 <main id="app">
  <div class="row between"><h2 style="margin-top:5px">Moja biblioteka</h2><button id="addDocTop">＋ Dodaj akt</button></div>
@@ -75,7 +75,7 @@ footer{text-align:center;color:#8a96a7;font-size:11px;margin-top:25px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script>
 const DB='grlex-sw-db', STORE='items', CAT='categories';
-let db, categories=[], docs=[], selectedCat='Wszystkie', pendingFile=null, activeDoc=null;
+let db, categories=[], docs=[], selectedCat='Wszystkie', pendingFile=null, activeDoc=null, activeSearch='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(CAT))d.createObjectStore(CAT,{keyPath:'name'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
@@ -84,38 +84,23 @@ function all(store){return new Promise((res,rej)=>{let r=tx(store).getAll();r.on
 function put(store,obj){return new Promise((res,rej)=>{let r=tx(store,'readwrite').put(obj);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function del(store,key){return new Promise((res,rej)=>{let r=tx(store,'readwrite').delete(key);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 async function refresh(){categories=(await all(CAT)).map(x=>x.name);docs=await all(STORE);
- if(!localStorage.getItem('grlex-pdf-only-cleanup-v1')){
-  for(const d of docs){if(d.type!=='application/pdf' && !(d.filename||'').toLowerCase().endsWith('.pdf')) await del(STORE,d.id);}
-  localStorage.setItem('grlex-pdf-only-cleanup-v1','1');docs=await all(STORE);
- }if(!categories.length){for(const c of ['Służba Więzienna','Kodeksy','Ustawy','Rozporządzenia','Zarządzenia','Pozostałe akty'])await put(CAT,{name:c});categories=(await all(CAT)).map(x=>x.name)}render()}
+ if(!categories.length){for(const c of ['Służba Więzienna','Kodeksy','Ustawy','Rozporządzenia','Zarządzenia','Pozostałe akty'])await put(CAT,{name:c});categories=(await all(CAT)).map(x=>x.name)}render()}
+function normSearch(s){return String(s||'').normalize('NFC').toLocaleLowerCase('pl').replace(/[\u00ad\u2010-\u2015]/g,'-').replace(/\s+/g,' ').trim()}
+function findTextPage(pageTexts,query){const q=normSearch(query);if(!q)return -1;return (pageTexts||[]).findIndex(t=>normSearch(t).includes(q));}
 function locateProvision(text, query){
- const s=String(text||'').replace(/\s+/g,' ');
- const q=String(query||'').trim();
- let at=q?s.toLocaleLowerCase('pl').indexOf(q.toLocaleLowerCase('pl')):-1;
- if(at<0 && q){
-  const first=q.split(/\s+/)[0]; at=s.toLocaleLowerCase('pl').indexOf(first.toLocaleLowerCase('pl'));
- }
- if(at<0)at=s.length;
- const before=s.slice(0,at);
- const patterns=[
-  ['artykuł',/\bArt\.\s*\d+[a-z]?\b/gi],
-  ['paragraf',/§\s*\d+[a-z]?\b/gi],
-  ['ustęp',/\bust\.\s*\d+[a-z]?\b/gi],
-  ['punkt',/\bpkt\.?\s*\d+[a-z]?\b/gi],
-  ['litera',/\blit\.?\s*[a-z]\b/gi]
- ];
- const found=[];
- for(const [kind,rx] of patterns){let m,last='';while((m=rx.exec(before))!==null)last=m[0].replace(/\s+/g,' ').trim();if(last)found.push(last.replace(/^Art\./i,'art.').replace(/^ust\./i,'ust.').replace(/^pkt\.?/i,'pkt.').replace(/^lit\.?/i,'lit.'));}
- // Keep only markers that can reasonably identify the current provision.
- return found.join(' · ');
+ const s=String(text||'').replace(/\s+/g,' '),q=String(query||'').trim();
+ let at=q?normSearch(s).indexOf(normSearch(q)):-1;if(at<0&&q){const first=q.split(/\s+/)[0];at=normSearch(s).indexOf(normSearch(first));}if(at<0)at=s.length;
+ const before=s.slice(0,at),patterns=[/\bArt\.\s*\d+[a-z]?\b/gi,/§\s*\d+[a-z]?\b/gi,/\bust\.\s*\d+[a-z]?\b/gi,/\bpkt\.?\s*\d+[a-z]?\b/gi,/\blit\.?\s*[a-z]\b/gi];
+ const found=[];for(const rx of patterns){let m,last='';while((m=rx.exec(before))!==null)last=m[0].replace(/\s+/g,' ').trim();if(last)found.push(last.replace(/^Art\./i,'art.').replace(/^ust\./i,'ust.').replace(/^pkt\.?/i,'pkt.').replace(/^lit\.?/i,'lit.'));}
+ return [...new Set(found)].join(' · ');
 }
 function render(){
  $('categoryTiles').innerHTML=categories.map(c=>`<button class="tile" data-cat="${esc(c)}"><span class="ico">📁</span><span class="grow"><strong>${esc(c)}</strong><small>${docs.filter(d=>d.category===c).length} dokumentów</small></span>›</button>`).join('');
  $('docCount').textContent=docs.length+' dokumentów';
- let q=$('search').value.trim().toLocaleLowerCase('pl');
+ let q=activeSearch;
  let cats=['Wszystkie',...categories];$('categoryFilters').innerHTML=cats.map(c=>`<button class="pill ${selectedCat===c?'active':''}" data-filter="${esc(c)}">${esc(c)}</button>`).join('');
- let found=docs.filter(d=>(selectedCat==='Wszystkie'||d.category===selectedCat)&&(!q||(d.name+' '+d.text+' '+d.category).toLocaleLowerCase('pl').includes(q)));
- $('results').innerHTML=found.length?found.sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(d=>{let page=(d.pageTexts||[]).findIndex(t=>q&&t.toLocaleLowerCase('pl').includes(q));let provision=page>=0?locateProvision(d.pageTexts[page],q):'';let hit=page>=0?`<p>Wynik na stronie ${page+1}${provision?' · '+esc(provision):''}: <mark>${esc(q)}</mark></p>`:'';return `<article class="doc"><div class="row"><span style="font-size:22px">📕</span><div class="grow"><h3>${esc(d.name)}</h3><p>${esc(d.category)} · ${esc(d.kind||'Akt prawny')}</p>${hit}</div><button class="ghost" data-open="${d.id}" data-query="${esc(q)}" data-page="${page>=0?page+1:1}">Otwórz</button></div><div class="actions"><button class="secondary" data-share="${d.id}">Udostępnij / eksport</button><button class="ghost" data-edit="${d.id}">Edytuj</button><button class="danger" data-delete="${d.id}">Usuń</button></div></article>`}).join(''):'<div class="empty"><b>Brak dokumentów</b>Dodaj oryginalny PDF albo zmień kryteria wyszukiwania.</div>';
+ let found=docs.filter(d=>(selectedCat==='Wszystkie'||d.category===selectedCat)&&(!q||normSearch(d.name+' '+(d.text||'')+' '+d.category).includes(normSearch(q))));
+ $('results').innerHTML=found.length?found.sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(d=>{let page=findTextPage(d.pageTexts,q);let provision=page>=0?locateProvision(d.pageTexts[page],q):'';let hit=page>=0?`<p>Wynik na stronie ${page+1}${provision?' · '+esc(provision):''}: <mark>${esc(q)}</mark></p>`:(q?'<p class="muted small">Wynik znaleziony w indeksie tekstowym; strona PDF wymaga sprawdzenia.</p>':'');return `<article class="doc"><div class="row"><span style="font-size:22px">📕</span><div class="grow"><h3>${esc(d.name)}</h3><p>${esc(d.category)} · ${esc(d.kind||'Akt prawny')}</p>${hit}</div><button class="ghost" data-open="${d.id}" data-query="${esc(q)}" data-page="${page>=0?page+1:1}">Otwórz</button></div><div class="actions"><button class="secondary" data-share="${d.id}">Udostępnij / eksport</button><button class="ghost" data-edit="${d.id}">Edytuj</button><button class="danger" data-delete="${d.id}">Usuń</button></div></article>`}).join(''):'<div class="empty"><b>Brak wyników</b>Sprawdź pisownię albo zmień kryteria wyszukiwania.</div>';
 }
 function show(html){$('modalBody').innerHTML=html;$('modal').classList.add('show')}
 function hide(){$('modal').classList.remove('show');pendingFile=null}
@@ -143,31 +128,40 @@ async function openDoc(id, query='', preferredPage=1){
  let d=docs.find(x=>x.id===id);if(!d)return;activeDoc=d;
  const isPdf=d.type==='application/pdf'||(d.filename||'').toLowerCase().endsWith('.pdf');
  if(!isPdf){show(`<h2>${esc(d.name)}</h2><div class="notice">Dokument nie jest oryginalnym PDF-em i nie będzie wyświetlany jako akt prawny.</div><button id="readerClose">Wróć</button>`);$('readerClose').onclick=hide;return;}
- show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><button class="secondary" id="pdfPrev">Poprzednia</button><span id="pdfPageLabel">Ładowanie…</span><button class="secondary" id="pdfNext">Następna</button></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="50" max="200" step="5" value="100"><output id="pdfZoomValue">100%</output></label><label>Przesuwanie poziome <input id="pdfScrollX" type="range" min="0" max="100" value="0"><output id="pdfScrollXValue">0%</output></label><label>Przesuwanie pionowe <input id="pdfScrollY" type="range" min="0" max="100" value="0"><output id="pdfScrollYValue">0%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
+ show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><span id="pdfPageLabel">Przygotowywanie dokumentu…</span></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="75" max="175" step="5" value="100"><output id="pdfZoomValue">100%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
  $('readerClose').onclick=hide;$('readerShare').onclick=()=>shareDoc(id);
  if(!window.pdfjsLib){$('pdfPageLabel').textContent='Czytnik PDF niedostępny — sprawdź internet.';return;}
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:await d.blob.arrayBuffer()}).promise;}catch(e){$('pdfPageLabel').textContent='Błąd PDF: '+e.message;return;}
- let pageNo=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1)),baseScale=1.15,scale=1.15,busy=false;
- const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom'),zx=$('pdfScrollX'),zy=$('pdfScrollY');
- function syncScroll(){let mx=Math.max(0,frame.scrollWidth-frame.clientWidth),my=Math.max(0,frame.scrollHeight-frame.clientHeight);zx.max=String(mx);zy.max=String(my);zx.value=String(Math.round(frame.scrollLeft));zy.value=String(Math.round(frame.scrollTop));$('pdfScrollXValue').textContent=mx?Math.round(frame.scrollLeft/mx*100)+'%':'0%';$('pdfScrollYValue').textContent=my?Math.round(frame.scrollTop/my*100)+'%':'0%';}
- frame.onscroll=syncScroll;zx.oninput=()=>{frame.scrollLeft=Number(zx.value);syncScroll()};zy.oninput=()=>{frame.scrollTop=Number(zy.value);syncScroll()};
- async function draw(n){
-  if(busy)return;busy=true;pageNo=n;$('pdfPageLabel').textContent=`Strona ${n} z ${pdf.numPages}`;pages.innerHTML='';
-  try{
-   let page=await pdf.getPage(n),vp=page.getViewport({scale}),wrap=document.createElement('div');wrap.className='pdf-page';wrap.style.width=vp.width+'px';wrap.style.height=vp.height+'px';
-   let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
-   canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=vp.width+'px';canvas.style.height=vp.height+'px';wrap.appendChild(canvas);pages.appendChild(wrap);
-   await page.render({canvasContext:ctx,viewport:vp,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
-   let tc=await page.getTextContent(),layer=document.createElement('div');layer.className='pdf-text-layer';wrap.appendChild(layer);
-   for(let it of tc.items){if(!it.str)continue;let tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*scale)+'px';sp.style.height=(it.height*scale)+'px';if(query&&it.str.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))sp.classList.add('hit');layer.appendChild(sp);}
-   frame.scrollTop=0;frame.scrollLeft=0;requestAnimationFrame(syncScroll);
-  }catch(e){$('pdfPageLabel').textContent='Błąd wyświetlania PDF: '+e.message;}
-  finally{busy=false;}
+ const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom');let scalePct=100,baseScale=1,observer=null,rendering=new Set(),rendered=new Map(),pageShells=[];const targetPage=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1));
+ const pageTextCache=[];async function getPageText(n){if(pageTextCache[n])return pageTextCache[n];let p=await pdf.getPage(n),tc=await p.getTextContent();pageTextCache[n]=tc;return tc;}
+ // If the saved page index is missing or stale, search the PDF's own text page by page.
+ let matchPage=targetPage,matchText='';
+ if(query){let saved=findTextPage(d.pageTexts,query);if(saved>=0){matchPage=saved+1;matchText=d.pageTexts[saved]||'';}else{for(let n=1;n<=pdf.numPages;n++){let tc=await getPageText(n),txt=tc.items.map(x=>x.str).join(' ');if(normSearch(txt).includes(normSearch(query))){matchPage=n;matchText=txt;break;}}}}
+ const page1=await pdf.getPage(1),vp1=page1.getViewport({scale:1});
+ function currentScale(){return baseScale*(scalePct/100)}
+ function clearPage(n){let el=pageShells[n-1];if(!el)return;el.innerHTML='';el.className='pdf-page-placeholder';rendered.delete(n);}
+ async function renderPage(n){if(rendered.has(n)||rendering.has(n))return;rendering.add(n);try{
+  const page=await pdf.getPage(n),vp=page.getViewport({scale:currentScale()}),shell=pageShells[n-1];if(!shell)return;
+  shell.className='pdf-page';shell.style.width=vp.width+'px';shell.style.height=vp.height+'px';shell.innerHTML='';
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=vp.width+'px';canvas.style.height=vp.height+'px';shell.appendChild(canvas);
+  await page.render({canvasContext:ctx,viewport:vp,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
+  if(query){const tc=await getPageText(n),layer=document.createElement('div');layer.className='pdf-text-layer';shell.appendChild(layer);let spans=[];
+   for(const it of tc.items){if(!it.str)continue;const tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*currentScale())+'px';sp.style.height=(it.height*currentScale())+'px';layer.appendChild(sp);spans.push(sp);}
+   if(n===matchPage){const terms=normSearch(query).split(' ').filter(Boolean);for(const sp of spans){const txt=normSearch(sp.textContent);for(const term of terms){let from=0,pos;while(term.length>0&&(pos=txt.indexOf(term,from))>=0){const node=sp.firstChild;if(node){const range=document.createRange();range.setStart(node,Math.min(pos,node.length));range.setEnd(node,Math.min(pos+term.length,node.length));for(const rect of range.getClientRects()){const box=shell.getBoundingClientRect(),hit=document.createElement('div');hit.className='pdf-hit-box';hit.style.left=(rect.left-box.left)+'px';hit.style.top=(rect.top-box.top)+'px';hit.style.width=rect.width+'px';hit.style.height=rect.height+'px';shell.appendChild(hit);}}from=pos+term.length;}}}}
+  }
+  rendered.set(n,true);
+ }catch(e){console.warn('PDF page render error',n,e);}finally{rendering.delete(n);}}
+ function buildPages(){if(observer)observer.disconnect();pages.innerHTML='';pageShells=[];rendered.clear();rendering.clear();const width=Math.max(280,frame.clientWidth-24),scaleFit=Math.min(1.25,width/vp1.width);baseScale=scaleFit;const sc=currentScale();
+  for(let n=1;n<=pdf.numPages;n++){let p=pageShells[n-1]=document.createElement('div');p.className='pdf-page-placeholder';p.dataset.page=String(n);p.style.width=(vp1.width*sc)+'px';p.style.height=(vp1.height*sc)+'px';pages.appendChild(p);}
+  observer=new IntersectionObserver(entries=>{for(const entry of entries){const n=Number(entry.target.dataset.page);if(entry.isIntersecting)renderPage(n);}}, {root:frame,rootMargin:'900px 0px'});pageShells.forEach(p=>observer.observe(p));
  }
- $('pdfPrev').onclick=()=>draw(Math.max(1,pageNo-1));$('pdfNext').onclick=()=>draw(Math.min(pdf.numPages,pageNo+1));
- zoom.oninput=()=>{scale=baseScale*(Number(zoom.value)/100);$('pdfZoomValue').textContent=zoom.value+'%';draw(pageNo)};
- await draw(pageNo);
+ function updatePageLabel(){let best=1,top=Infinity;for(let i=0;i<pageShells.length;i++){let r=pageShells[i].getBoundingClientRect(),fr=frame.getBoundingClientRect();let dist=Math.abs(r.top-fr.top);if(dist<top){top=dist;best=i+1;}}$('pdfPageLabel').textContent=`Strona ${best} z ${pdf.numPages}`;}
+ frame.onscroll=()=>{updatePageLabel();};
+ zoom.oninput=()=>{scalePct=Number(zoom.value);$('pdfZoomValue').textContent=scalePct+'%';const old=frame.scrollTop;buildPages();requestAnimationFrame(()=>{frame.scrollTop=old;updatePageLabel();});};
+ buildPages();$('pdfZoomValue').textContent='100%';
+ // Move directly to the page and center the first highlighted occurrence.
+ await renderPage(matchPage);requestAnimationFrame(()=>{const target=pageShells[matchPage-1];if(target){const hit=target.querySelector('.pdf-hit-box')||target;const fr=frame.getBoundingClientRect(),hr=hit.getBoundingClientRect();frame.scrollTop=Math.max(0,frame.scrollTop+hr.top-fr.top-(hit===target?12:frame.clientHeight*.35));updatePageLabel();}});
 }
 async function shareBlob(blob,name,type){let file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);alert('Plik pobrany. Możesz go teraz wysłać z telefonu.');}
 async function shareDoc(id){let d=docs.find(x=>x.id===id);if(d)await shareBlob(d.blob,d.filename||d.name,d.type);}
@@ -212,10 +206,13 @@ function backup(){show(`<h2>Kopia biblioteki</h2><div class="notice">Kopia zawie
 function blobToDataURL(blob){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob)})}
 function dataURLBlob(url){let [head,data]=url.split(',');let mime=(head.match(/:(.*?);/)||[])[1]||'application/octet-stream';let bin=atob(data),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime})}
 $('backupPicker').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let p=JSON.parse(await f.text());if(p.app!=='GRLEX SW'||!Array.isArray(p.docs)||!Array.isArray(p.categories))throw Error('Nieprawidłowy plik kopii');if(!confirm('Zaimportować '+p.docs.length+' dokumentów? Istniejące dokumenty pozostaną.'))return;for(let c of p.categories)await put(CAT,{name:c});for(let d of p.docs){let {blobData,...rest}=d;let blob=dataURLBlob(blobData);let duplicate=docs.some(x=>x.name===rest.name&&x.filename===rest.filename&&x.category===rest.category);if(!duplicate){rest.id=crypto.randomUUID();rest.blob=blob;await put(STORE,rest)}}await refresh();alert('Import zakończony.');}catch(err){alert('Nie udało się odczytać kopii: '+err.message)}e.target.value='';hide()};
-$('search').oninput=()=>{selectedCat='Wszystkie';render()};$('clearSearch').onclick=()=>{$('search').value='';render()};
+$('runSearch').onclick=()=>{activeSearch=$('search').value.trim();selectedCat='Wszystkie';render();$('search').blur();$('searchBox').classList.add('search-done');};
+$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('runSearch').click();}});
+$('editSearch').onclick=()=>{$('searchBox').classList.remove('search-done');$('search').focus();};
+$('clearSearch').onclick=()=>{$('search').value='';activeSearch='';selectedCat='Wszystkie';$('searchBox').classList.remove('search-done');render();$('search').focus();};
 $('addDocTop').onclick=addDocForm;$('closeModal').onclick=hide;$('modal').onclick=e=>{if(e.target===$('modal'))hide()};
 document.addEventListener('click',e=>{let t=e.target.closest('[data-cat],[data-filter],[data-open],[data-share],[data-edit],[data-delete]');if(!t)return;if(t.dataset.cat){selectedCat=t.dataset.cat;$('search').value='';render()}if(t.dataset.filter){selectedCat=t.dataset.filter;render()}if(t.dataset.open)openDoc(t.dataset.open,t.dataset.query||'',Number(t.dataset.page||1));if(t.dataset.share)shareDoc(t.dataset.share);if(t.dataset.edit)editDoc(t.dataset.edit);if(t.dataset.delete){let d=docs.find(x=>x.id===t.dataset.delete);if(confirm('Usunąć dokument „'+d.name+'” z tego telefonu?'))del(STORE,d.id).then(refresh)}});
 document.querySelectorAll('.bottom button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.page==='categories')manageCats();if(b.dataset.page==='backup')backup();if(b.dataset.page==='internet')internetSearchPage();if(b.dataset.page==='home'){hide();selectedCat='Wszystkie';render()}});
-(async()=>{try{db=await openDB();await refresh();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=8',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});}catch(e){alert('Nie udało się uruchomić lokalnej bazy danych: '+e.message)}})();
+(async()=>{try{db=await openDB();await refresh();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=9',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});}catch(e){alert('Nie udało się uruchomić lokalnej bazy danych: '+e.message)}})();
 </script>
 </body></html>
