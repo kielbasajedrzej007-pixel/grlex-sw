@@ -141,13 +141,19 @@ async function openDoc(id, query='', preferredPage=1){
  let d=docs.find(x=>x.id===id);if(!d)return;activeDoc=d;
  const isPdf=d.type==='application/pdf'||(d.filename||'').toLowerCase().endsWith('.pdf');
  if(!isPdf){show(`<h2>${esc(d.name)}</h2><div class="notice">Dokument nie jest oryginalnym PDF-em i nie będzie wyświetlany jako akt prawny.</div><button id="readerClose">Wróć</button>`);$('readerClose').onclick=hide;return;}
- show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><span id="pdfPageLabel">Przygotowywanie dokumentu…</span></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="75" max="250" step="5" value="100"><output id="pdfZoomValue">100%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
+ show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><span id="pdfPageLabel">Przygotowywanie dokumentu…</span><div class="row" style="gap:6px;margin-left:auto"><button class="secondary" id="pdfPrevHit" type="button">↑ Poprzedni</button><span id="pdfHitCount" class="small muted">0 / 0</span><button class="secondary" id="pdfNextHit" type="button">Następny ↓</button></div></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="75" max="250" step="5" value="100"><output id="pdfZoomValue">100%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
  $('readerClose').onclick=hide;$('readerShare').onclick=()=>shareDoc(id);
  if(!window.pdfjsLib){$('pdfPageLabel').textContent='Czytnik PDF niedostępny — sprawdź internet.';return;}
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:await d.blob.arrayBuffer()}).promise;}catch(e){$('pdfPageLabel').textContent='Błąd PDF: '+e.message;return;}
  const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom');let scalePct=100,baseScale=1,observer=null,rendering=new Set(),rendered=new Map(),pageShells=[];const targetPage=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1));
  const pageTextCache=[];async function getPageText(n){if(pageTextCache[n])return pageTextCache[n];let p=await pdf.getPage(n),tc=await p.getTextContent();pageTextCache[n]=tc;return tc;}
+ // Build a list of every matching occurrence in the PDF, page by page.
+ const hitOccurrences=[];
+ if(query){const q=normSearch(query);for(let n=1;n<=pdf.numPages;n++){const tc=await getPageText(n);let itemNo=0;for(const it of tc.items){if(it.str){const t=normSearch(it.str);let from=0,pos;while(q&&(pos=t.indexOf(q,from))>=0){hitOccurrences.push({page:n,item:itemNo,char:pos});from=pos+Math.max(1,q.length);}}itemNo++;}}}
+ let activeHit=0;
+ function updateHitCounter(){$('pdfHitCount').textContent=hitOccurrences.length?`${activeHit+1} / ${hitOccurrences.length}`:'0 / 0';$('pdfPrevHit').disabled=!hitOccurrences.length;$('pdfNextHit').disabled=!hitOccurrences.length;}
+ async function goToHit(i){if(!hitOccurrences.length)return;activeHit=(i+hitOccurrences.length)%hitOccurrences.length;const hit=hitOccurrences[activeHit];await renderPage(hit.page);const shell=pageShells[hit.page-1];if(!shell)return;const boxes=[...shell.querySelectorAll('.pdf-hit-box')];const target=boxes[Math.min(hit.localIndex||0,boxes.length-1)]||shell;const fr=frame.getBoundingClientRect(),hr=target.getBoundingClientRect();frame.scrollTop=Math.max(0,frame.scrollTop+hr.top-fr.top-frame.clientHeight*.35);frame.scrollLeft=Math.max(0,frame.scrollLeft+hr.left-fr.left-frame.clientWidth*.25);updatePageLabel();updateHitCounter();}
  // If the saved page index is missing or stale, search the PDF's own text page by page.
  let matchPage=targetPage,matchText='';
  if(query){let saved=findTextPage(d.pageTexts,query);if(saved>=0){matchPage=saved+1;matchText=d.pageTexts[saved]||'';}else{for(let n=1;n<=pdf.numPages;n++){let tc=await getPageText(n),txt=tc.items.map(x=>x.str).join(' ');if(normSearch(txt).includes(normSearch(query))){matchPage=n;matchText=txt;break;}}}}
@@ -161,7 +167,7 @@ async function openDoc(id, query='', preferredPage=1){
   await page.render({canvasContext:ctx,viewport:vp,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
   if(query){const tc=await getPageText(n),layer=document.createElement('div');layer.className='pdf-text-layer';shell.appendChild(layer);let spans=[];
    for(const it of tc.items){if(!it.str)continue;const tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*currentScale())+'px';sp.style.height=(it.height*currentScale())+'px';layer.appendChild(sp);spans.push(sp);}
-   if(n===matchPage){const terms=normSearch(query).split(' ').filter(Boolean);for(const sp of spans){const txt=normSearch(sp.textContent);for(const term of terms){let from=0,pos;while(term.length>0&&(pos=txt.indexOf(term,from))>=0){const node=sp.firstChild;if(node){const range=document.createRange();range.setStart(node,Math.min(pos,node.length));range.setEnd(node,Math.min(pos+term.length,node.length));for(const rect of range.getClientRects()){const box=shell.getBoundingClientRect(),hit=document.createElement('div');hit.className='pdf-hit-box';hit.style.left=(rect.left-box.left)+'px';hit.style.top=(rect.top-box.top)+'px';hit.style.width=rect.width+'px';hit.style.height=rect.height+'px';shell.appendChild(hit);}}from=pos+term.length;}}}}
+   if(query){const terms=normSearch(query).split(' ').filter(Boolean);for(const sp of spans){const txt=normSearch(sp.textContent);for(const term of terms){let from=0,pos;while(term.length>0&&(pos=txt.indexOf(term,from))>=0){const node=sp.firstChild;if(node){const range=document.createRange();range.setStart(node,Math.min(pos,node.length));range.setEnd(node,Math.min(pos+term.length,node.length));for(const rect of range.getClientRects()){const box=shell.getBoundingClientRect(),hit=document.createElement('div');hit.className='pdf-hit-box';hit.style.left=(rect.left-box.left)+'px';hit.style.top=(rect.top-box.top)+'px';hit.style.width=rect.width+'px';hit.style.height=rect.height+'px';shell.appendChild(hit);}}from=pos+term.length;}}}}
   }
   rendered.set(n,true);
  }catch(e){console.warn('PDF page render error',n,e);}finally{rendering.delete(n);}}
@@ -171,6 +177,9 @@ async function openDoc(id, query='', preferredPage=1){
  }
  function updatePageLabel(){let best=1,top=Infinity;for(let i=0;i<pageShells.length;i++){let r=pageShells[i].getBoundingClientRect(),fr=frame.getBoundingClientRect();let dist=Math.abs(r.top-fr.top);if(dist<top){top=dist;best=i+1;}}$('pdfPageLabel').textContent=`Strona ${best} z ${pdf.numPages}`;}
  frame.onscroll=()=>{updatePageLabel();};
+ $('pdfPrevHit').onclick=()=>goToHit(activeHit-1);$('pdfNextHit').onclick=()=>goToHit(activeHit+1);updateHitCounter();
+ // Assign the occurrence's ordinal within its page so the controls can step through repeated matches.
+ const pageHitCounts={};for(const h of hitOccurrences){h.localIndex=pageHitCounts[h.page]||0;pageHitCounts[h.page]=h.localIndex+1;}
  zoom.oninput=()=>{scalePct=Number(zoom.value);$('pdfZoomValue').textContent=scalePct+'%';const old=frame.scrollTop;buildPages();requestAnimationFrame(()=>{frame.scrollTop=old;updatePageLabel();});};
  // Two-finger pinch zooms the PDF itself; one-finger vertical swiping remains native scrolling.
  let pinchStartDistance=0,pinchStartScale=100,pinchActive=false,lastPinchPct=100;
@@ -207,7 +216,7 @@ async function openDoc(id, query='', preferredPage=1){
  frame.addEventListener('touchcancel',finishPinch,{passive:true});
  buildPages();$('pdfZoomValue').textContent='100%';
  // Move directly to the page and center the first highlighted occurrence.
- await renderPage(matchPage);requestAnimationFrame(()=>{const target=pageShells[matchPage-1];if(target){const hit=target.querySelector('.pdf-hit-box')||target;const fr=frame.getBoundingClientRect(),hr=hit.getBoundingClientRect();frame.scrollTop=Math.max(0,frame.scrollTop+hr.top-fr.top-(hit===target?12:frame.clientHeight*.35));updatePageLabel();}});
+ await renderPage(matchPage);if(hitOccurrences.length){activeHit=0;requestAnimationFrame(()=>goToHit(0));}else{requestAnimationFrame(()=>{const target=pageShells[matchPage-1];if(target){const hit=target.querySelector('.pdf-hit-box')||target;const fr=frame.getBoundingClientRect(),hr=hit.getBoundingClientRect();frame.scrollTop=Math.max(0,frame.scrollTop+hr.top-fr.top-(hit===target?12:frame.clientHeight*.35));updatePageLabel();}});}
 }
 async function shareBlob(blob,name,type){let file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);alert('Plik pobrany. Możesz go teraz wysłać z telefonu.');}
 async function shareDoc(id){let d=docs.find(x=>x.id===id);if(d)await shareBlob(d.blob,d.filename||d.name,d.type);}
