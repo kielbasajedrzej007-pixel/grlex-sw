@@ -30,8 +30,8 @@ h2{font-size:19px;margin:22px 0 12px}.muted{color:var(--muted)}.small{font-size:
 .onlineResult{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;margin:9px 0}.onlineResult h3{font-size:14px;margin:0 0 7px}.onlineResult p{font-size:12px;color:var(--muted);margin:4px 0}.onlineResult .actions{margin-top:9px}
 #readerText{white-space:pre-wrap;line-height:1.55;max-height:60vh;overflow:auto;font-size:14px}
 .pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}
-.pdf-frame{height:68vh;min-height:360px;overflow-y:auto;overflow-x:hidden;background:#e8edf3;padding:8px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;border:1px solid #cbd5e1;border-radius:8px}
-.pdf-page{position:relative;margin:12px auto 18px;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none;max-width:none}.pdf-page-placeholder{background:#fff;margin:12px auto 18px;box-shadow:0 2px 12px #172b4622;border-radius:1px}.pdf-hit-box{position:absolute;background:rgba(255,224,64,.34);border:1px solid rgba(180,130,0,.32);border-radius:2px;pointer-events:none;z-index:3}
+.pdf-frame{height:68vh;min-height:360px;overflow-y:auto;overflow-x:auto;background:#e8edf3;padding:8px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;border:1px solid #cbd5e1;border-radius:8px}
+#pdfPages{width:max-content;min-width:100%;display:flex;flex-direction:column;align-items:flex-start}.pdf-page{position:relative;margin:12px 12px 18px;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none;max-width:none}.pdf-page-placeholder{background:#fff;margin:12px 12px 18px;box-shadow:0 2px 12px #172b4622;border-radius:1px}.pdf-hit-box{position:absolute;background:rgba(255,224,64,.34);border:1px solid rgba(180,130,0,.32);border-radius:2px;pointer-events:none;z-index:3}
 .pdf-page canvas{display:block;max-width:none;height:auto}
 .pdf-text-layer{position:absolute;inset:0;overflow:hidden;user-select:text;pointer-events:none}
 .pdf-text-layer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;line-height:1}
@@ -118,6 +118,19 @@ async function extractText(file){
  if(ext==='docx'&&window.mammoth){try{let r=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});return r.value;}catch(e){return ''}}
  return '';
 }
+async function extractPdfPages(file){
+ if(!window.pdfjsLib)return [];
+ try{
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const pages=[];
+  for(let i=1;i<=pdf.numPages;i++){
+   const p=await pdf.getPage(i),c=await p.getTextContent();
+   pages.push(c.items.map(x=>x.str).join(' '));
+  }
+  return pages;
+ }catch(e){console.warn('Nie udało się zbudować indeksu PDF',e);return [];}
+}
 async function saveDoc(){
  if(!pendingFile)return;let name=$('docName').value.trim();if(!name){alert('Wpisz nazwę dokumentu.');return}
  let text=await extractText(pendingFile);
@@ -128,7 +141,7 @@ async function openDoc(id, query='', preferredPage=1){
  let d=docs.find(x=>x.id===id);if(!d)return;activeDoc=d;
  const isPdf=d.type==='application/pdf'||(d.filename||'').toLowerCase().endsWith('.pdf');
  if(!isPdf){show(`<h2>${esc(d.name)}</h2><div class="notice">Dokument nie jest oryginalnym PDF-em i nie będzie wyświetlany jako akt prawny.</div><button id="readerClose">Wróć</button>`);$('readerClose').onclick=hide;return;}
- show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><span id="pdfPageLabel">Przygotowywanie dokumentu…</span></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="75" max="175" step="5" value="100"><output id="pdfZoomValue">100%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
+ show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><span id="pdfPageLabel">Przygotowywanie dokumentu…</span></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="75" max="250" step="5" value="100"><output id="pdfZoomValue">100%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
  $('readerClose').onclick=hide;$('readerShare').onclick=()=>shareDoc(id);
  if(!window.pdfjsLib){$('pdfPageLabel').textContent='Czytnik PDF niedostępny — sprawdź internet.';return;}
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -159,6 +172,39 @@ async function openDoc(id, query='', preferredPage=1){
  function updatePageLabel(){let best=1,top=Infinity;for(let i=0;i<pageShells.length;i++){let r=pageShells[i].getBoundingClientRect(),fr=frame.getBoundingClientRect();let dist=Math.abs(r.top-fr.top);if(dist<top){top=dist;best=i+1;}}$('pdfPageLabel').textContent=`Strona ${best} z ${pdf.numPages}`;}
  frame.onscroll=()=>{updatePageLabel();};
  zoom.oninput=()=>{scalePct=Number(zoom.value);$('pdfZoomValue').textContent=scalePct+'%';const old=frame.scrollTop;buildPages();requestAnimationFrame(()=>{frame.scrollTop=old;updatePageLabel();});};
+ // Two-finger pinch zooms the PDF itself; one-finger vertical swiping remains native scrolling.
+ let pinchStartDistance=0,pinchStartScale=100,pinchActive=false,lastPinchPct=100;
+ function touchDistance(t){const dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.hypot(dx,dy);}
+ frame.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+   pinchActive=true;pinchStartDistance=touchDistance(e.touches);pinchStartScale=scalePct;lastPinchPct=scalePct;
+   const midX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+   const midY=(e.touches[0].clientY+e.touches[1].clientY)/2;
+   pages.style.transformOrigin=`${midX-frame.getBoundingClientRect().left+frame.scrollLeft}px ${midY-frame.getBoundingClientRect().top+frame.scrollTop}px`;
+  }
+ },{passive:true});
+ frame.addEventListener('touchmove',e=>{
+  if(!pinchActive||e.touches.length!==2)return;
+  e.preventDefault();
+  const dist=touchDistance(e.touches);if(!pinchStartDistance)return;
+  lastPinchPct=Math.max(75,Math.min(250,Math.round((pinchStartScale*dist/pinchStartDistance)/5)*5));
+  pages.style.transform=`scale(${lastPinchPct/pinchStartScale})`;
+ },{passive:false});
+ function finishPinch(){
+  if(!pinchActive)return;
+  pinchActive=false;
+  const oldTop=frame.scrollTop,oldLeft=frame.scrollLeft,ratio=lastPinchPct/scalePct;
+  scalePct=lastPinchPct;zoom.value=String(scalePct);$('pdfZoomValue').textContent=scalePct+'%';
+  pages.style.transform='';pages.style.transformOrigin='top left';
+  buildPages();
+  requestAnimationFrame(()=>{
+   frame.scrollTop=Math.max(0,oldTop*ratio);
+   frame.scrollLeft=Math.max(0,oldLeft*ratio);
+   updatePageLabel();
+  });
+ }
+ frame.addEventListener('touchend',e=>{if(pinchActive&&e.touches.length<2)finishPinch();},{passive:true});
+ frame.addEventListener('touchcancel',finishPinch,{passive:true});
  buildPages();$('pdfZoomValue').textContent='100%';
  // Move directly to the page and center the first highlighted occurrence.
  await renderPage(matchPage);requestAnimationFrame(()=>{const target=pageShells[matchPage-1];if(target){const hit=target.querySelector('.pdf-hit-box')||target;const fr=frame.getBoundingClientRect(),hr=hit.getBoundingClientRect();frame.scrollTop=Math.max(0,frame.scrollTop+hr.top-fr.top-(hit===target?12:frame.clientHeight*.35));updatePageLabel();}});
@@ -168,39 +214,81 @@ async function shareDoc(id){let d=docs.find(x=>x.id===id);if(d)await shareBlob(d
 async function editDoc(id){let d=docs.find(x=>x.id===id);if(!d)return;show(`<h2>Edytuj dokument</h2><div class="field"><label>Nazwa</label><input id="editName" value="${esc(d.name)}"></div><div class="field"><label>Zakładka</label><select id="editCat">${categories.map(c=>`<option ${c===d.category?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div class="field"><label>Notatka</label><textarea id="editNote">${esc(d.note||'')}</textarea></div><div class="actions"><button id="saveEdit">Zapisz zmiany</button><button class="ghost" id="cancelEdit">Anuluj</button></div>`);$('cancelEdit').onclick=hide;$('saveEdit').onclick=async()=>{d.name=$('editName').value.trim()||d.name;d.category=$('editCat').value;d.note=$('editNote').value;await put(STORE,d);hide();await refresh()};}
 async function manageCats(){show(`<h2>Moje zakładki</h2><div class="field"><label>Dodaj nową zakładkę</label><div class="row"><input id="newCat" placeholder="Nazwa zakładki"><button id="addCat">Dodaj</button></div></div><div id="catManage">${categories.map(c=>`<div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(c)}</span><button class="ghost" data-rename="${esc(c)}">Zmień nazwę</button><button class="danger" data-rmcat="${esc(c)}">Usuń</button></div>`).join('')}</div><p class="muted small">Usunięcie zakładki przeniesie jej dokumenty do „Pozostałe akty”, a nie usunie samych dokumentów.</p>`);$('addCat').onclick=async()=>{let n=$('newCat').value.trim();if(!n||categories.includes(n))return alert('Wpisz unikalną nazwę.');await put(CAT,{name:n});await refresh();manageCats()};$('catManage').onclick=async e=>{let old=e.target.dataset.rename,rm=e.target.dataset.rmcat;if(old){let n=prompt('Nowa nazwa zakładki:',old);if(!n||!n.trim()||categories.includes(n.trim()))return;await del(CAT,old);await put(CAT,{name:n.trim()});for(let d of docs.filter(x=>x.category===old)){d.category=n.trim();await put(STORE,d)}await refresh();manageCats()}if(rm){if(!confirm('Usunąć zakładkę? Dokumenty zostaną zachowane w „Pozostałe akty”.'))return;if(!categories.includes('Pozostałe akty'))await put(CAT,{name:'Pozostałe akty'});for(let d of docs.filter(x=>x.category===rm)){d.category='Pozostałe akty';await put(STORE,d)}await del(CAT,rm);await refresh();manageCats()}}}
 function internetSearchPage(){
- show(`<h2>Pobierz z internetu</h2><div class="notice">Google służy do wyszukiwania w internecie. Wyniki otwierają się w przeglądarce ustawionej w Androidzie (ustaw Google Chrome jako domyślną). Po powrocie do GRLEX SW możesz wyszukać akt w oficjalnej bazie ELI i pobrać go do wybranej zakładki.</div><div class="field"><label>Wyszukaj w Google</label><input id="googleQuery" placeholder="Np. ustawa o Służbie Więziennej…"><div class="actions"><button id="googleSearch">Szukaj w Google ↗</button></div></div><div class="field"><label>Import z bezpośredniego adresu PDF</label><input id="directPdfUrl" placeholder="Wklej adres URL do pliku PDF"><div class="actions"><button id="importPdfUrl">Pobierz PDF do wybranego katalogu</button></div></div><div class="divider"></div><div class="field"><label>Pobieranie z oficjalnej bazy aktów prawnych (ELI)</label><input id="onlineQuery" placeholder="Wpisz tytuł lub fragment nazwy aktu…"></div><div class="field"><label>Zapisuj pobrane akty domyślnie w zakładce</label><select id="downloadCategory">${categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div><div class="row"><label class="small"><input id="onlineOnly" type="checkbox" style="width:auto;vertical-align:middle"> Tylko obowiązujące</label><button id="onlineSearch">Szukaj w ELI</button></div><div id="onlineStatus" class="muted small" style="margin:12px 0">Wyszukaj przez Google albo znajdź akt w oficjalnej bazie ELI, aby pobrać go bezpośrednio do biblioteki.</div><div id="onlineResults"></div><p class="muted small">Źródło pobierania: api.sejm.gov.pl / ELI. Google służy do wyszukiwania stron, natomiast bezpośrednie pobieranie do biblioteki jest dostępne dla aktów udostępnionych przez ELI.</p>`);
- $('importPdfUrl').onclick=async()=>{let url=$('directPdfUrl').value.trim();if(!/^https:\/\//i.test(url))return alert('Wklej pełny adres HTTPS do PDF.');try{let r=await fetch(url);if(!r.ok)throw Error('Serwer odpowiedział '+r.status);let blob=await r.blob();if(blob.type!=='application/pdf'&&!url.toLowerCase().includes('.pdf'))throw Error('Adres nie zwrócił pliku PDF.');let name=decodeURIComponent(url.split('/').pop().split('?')[0]||'akt.pdf');let f=new File([blob],name,{type:'application/pdf'});let item={id:crypto.randomUUID(),name:name.replace(/\.pdf$/i,''),category:$('downloadCategory').value,kind:'Akt prawny',note:'Import z podanego adresu internetowego.',filename:name,type:'application/pdf',blob,text:await extractText(f),added:Date.now(),sourceUrl:url};await put(STORE,item);await refresh();alert('Oryginalny PDF zapisany w wybranym katalogu.');}catch(e){alert('Pobranie z tej strony nie powiodło się. Strona może blokować pobieranie z innej domeny (CORS). '+e.message)}};
- $('googleSearch').onclick=()=>{const q=$('googleQuery').value.trim();if(!q)return alert('Wpisz hasło do wyszukania.');window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener')};
- $('googleQuery').addEventListener('keydown',e=>{if(e.key==='Enter')$('googleSearch').click()});
- $('onlineSearch').onclick=runOnlineSearch;$('onlineQuery').addEventListener('keydown',e=>{if(e.key==='Enter')runOnlineSearch()});
+ show(`<h2>Akty prawne z internetu</h2>
+ <div class="notice">Wyszukaj akt w bazie aktów prawnych, a następnie pobierz oryginalny PDF bezpośrednio do wybranej zakładki biblioteki GRLEX SW. Nie musisz otwierać osobnej przeglądarki ELI. Plik zostanie zapisany w pamięci aplikacji — bez pośredniego folderu „Pobrane”.</div>
+ <div class="field"><label>Wyszukaj akt prawny</label><input id="onlineQuery" placeholder="Np. Kodeks karny wykonawczy, Służba Więzienna…"></div>
+ <div class="row"><label class="small"><input id="onlineOnly" type="checkbox" style="width:auto;vertical-align:middle"> Tylko obowiązujące</label><button id="onlineSearch">Szukaj aktów</button></div>
+ <div class="field"><label>Zapisuj pobrane akty w zakładce</label><select id="downloadCategory">${categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
+ <div id="onlineStatus" class="muted small" style="margin:12px 0">Wpisz tytuł lub jego fragment. Wyniki są pobierane z oficjalnej bazy aktów prawnych.</div><div id="onlineResults"></div>
+ <div class="divider"></div>
+ <details><summary>Inne źródło – bezpośredni adres PDF</summary>
+ <div class="field"><label>Adres HTTPS do pliku PDF</label><input id="directPdfUrl" placeholder="Wklej bezpośredni adres PDF"></div>
+ <button id="importPdfUrl">Pobierz PDF do biblioteki</button>
+ <p class="muted small">Niektóre serwisy blokują automatyczne pobieranie z innych stron. Dla takich adresów użyj oficjalnej bazy ELI.</p></details>`);
+ $('onlineSearch').onclick=runOnlineSearch;
+ $('onlineQuery').addEventListener('keydown',e=>{if(e.key==='Enter')runOnlineSearch()});
+ $('importPdfUrl').onclick=async()=>{
+  const url=$('directPdfUrl').value.trim();if(!/^https:\/\//i.test(url))return alert('Wklej pełny adres HTTPS do pliku PDF.');
+  const b=$('importPdfUrl');b.disabled=true;b.textContent='Pobieranie…';
+  try{
+   const r=await fetch(url);if(!r.ok)throw Error('Serwer odpowiedział '+r.status);
+   const blob=await r.blob();const head=new Uint8Array(await blob.slice(0,5).arrayBuffer());
+   if(String.fromCharCode(...head)!=='%PDF-')throw Error('Adres nie zwrócił prawidłowego pliku PDF.');
+   const name=decodeURIComponent(url.split('/').pop().split('?')[0]||'akt.pdf');
+   const file=new File([blob],name.toLowerCase().endsWith('.pdf')?name:name+'.pdf',{type:'application/pdf'});
+   const pageTexts=await extractPdfPages(file),text=pageTexts.join('\n');
+   const item={id:crypto.randomUUID(),name:file.name.replace(/\.pdf$/i,''),category:$('downloadCategory').value,kind:'Akt prawny',note:'Import z podanego adresu internetowego.',filename:file.name,type:'application/pdf',blob,text,pageTexts,added:Date.now(),sourceUrl:url};
+   await put(STORE,item);await refresh();alert('Oryginalny PDF zapisany w wybranej zakładce GRLEX SW.');
+   b.textContent='Pobrano ✓';
+  }catch(e){alert('Nie udało się pobrać PDF. Strona może blokować pobieranie z innej domeny (CORS). '+e.message);b.disabled=false;b.textContent='Pobierz PDF do biblioteki';}
+ };
 }
 async function runOnlineSearch(){
- const q=$('onlineQuery').value.trim();if(!q){$('onlineStatus').textContent='Wpisz nazwę lub fragment tytułu.';return}
- $('onlineStatus').textContent='Wyszukiwanie…';$('onlineResults').innerHTML='';
+ const q=$('onlineQuery').value.trim();if(!q){$('onlineStatus').textContent='Wpisz nazwę lub fragment tytułu.';return;}
+ const searchButton=$('onlineSearch');searchButton.disabled=true;searchButton.textContent='Szukam…';
+ $('onlineStatus').textContent='Łączenie z oficjalną bazą ELI…';$('onlineResults').innerHTML='';
  try{
-  const u=new URL('https://api.sejm.gov.pl/eli/acts/search');u.searchParams.set('title',q);u.searchParams.set('limit','30');u.searchParams.set('sortBy','changeDate');u.searchParams.set('sortDir','desc');if($('onlineOnly').checked)u.searchParams.set('inForce','1');
-  const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Serwer zwrócił błąd '+r.status);const data=await r.json();
-  $('onlineStatus').textContent=`Znaleziono ${data.totalCount??data.count??data.items?.length??0} wyników. Wyświetlono ${data.items?.length??0}.`;
-  if(!data.items?.length){$('onlineResults').innerHTML='<div class="empty">Brak wyników. Spróbuj krótszego fragmentu tytułu.</div>';return}
-  $('onlineResults').innerHTML=data.items.map((a,i)=>`<article class="onlineResult"><h3>${esc(a.title)}</h3><p><b>${esc(a.displayAddress||('Dz.U. '+a.year+' poz. '+a.pos))}</b> · ${esc(a.type||'Akt prawny')}</p><p>Data ogłoszenia: ${esc(a.promulgation||'brak danych')} · Status: ${esc(a.status||'nieustalony')}</p><p>${a.inForce==='IN_FORCE'?'Status w API: obowiązuje':a.inForce==='NOT_IN_FORCE'?'Status w API: nieobowiązujący':'Status: '+esc(a.status||'brak danych')}</p><div class="actions"><button data-download-online="${i}">Pobierz do biblioteki</button><button class="ghost" data-open-online="${i}">Otwórz źródło</button></div></article>`).join('');
-  window.grlexOnlineResults=data.items;
-  $('onlineResults').onclick=async e=>{let b=e.target.closest('[data-download-online],[data-open-online]');if(!b)return;let a=data.items[Number(b.dataset.downloadOnline??b.dataset.openOnline)];if(b.dataset.openOnline!==undefined){window.open(`https://eli.gov.pl/eli/${a.ELI}/ogl`,'_blank','noopener');return}await importOnlineAct(a,b)};
- }catch(e){$('onlineStatus').textContent='Nie udało się połączyć z bazą ELI: '+e.message+'. Sprawdź internet i spróbuj ponownie.'}
+  const u=new URL('https://api.sejm.gov.pl/eli/acts/search');
+  u.searchParams.set('title',q);u.searchParams.set('limit','50');u.searchParams.set('sortBy','changeDate');u.searchParams.set('sortDir','desc');
+  if($('onlineOnly').checked)u.searchParams.set('inForce','1');
+  const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Serwer ELI zwrócił błąd HTTP '+r.status);
+  const data=await r.json(),items=data.items||[];
+  $('onlineStatus').textContent=`Znaleziono ${data.totalCount??data.count??items.length} aktów. Wyświetlono ${items.length}.`;
+  if(!items.length){$('onlineResults').innerHTML='<div class="empty">Brak wyników. Spróbuj krótszego fragmentu tytułu.</div>';return;}
+  $('onlineResults').innerHTML=items.map((a,i)=>`<article class="onlineResult"><h3>${esc(a.title||'Akt prawny')}</h3><p><b>${esc(a.displayAddress||('Dz.U. '+(a.year||'')+' poz. '+(a.pos||'')))}</b> · ${esc(a.type||'Akt prawny')}</p><p>Ogłoszono: ${esc(a.promulgation||a.announcementDate||'brak danych')} · Status: ${esc(a.status||'nieustalony')}</p><p>${a.textPDF?'Oryginalny PDF dostępny':'Brak PDF w bazie ELI'}${a.textHTML?' · dostępny także tekst HTML':''}</p><div class="actions"><button data-download-online="${i}" ${a.textPDF?'':'disabled'}>${a.textPDF?'Pobierz PDF do biblioteki':'PDF niedostępny'}</button></div></article>`).join('');
+  $('onlineResults').onclick=async e=>{
+    const b=e.target.closest('[data-download-online]');if(!b)return;
+    const a=items[Number(b.dataset.downloadOnline)];
+    await importOnlineAct(a,b);
+   };
+ }catch(e){$('onlineStatus').textContent='Nie udało się połączyć z ELI: '+e.message+'. Sprawdź połączenie z internetem i spróbuj ponownie.';}
+ finally{searchButton.disabled=false;searchButton.textContent='Szukaj aktów';}
 }
 async function importOnlineAct(a,button){
- button.disabled=true;button.textContent='Pobieranie…';
+ const original=button.textContent;button.disabled=true;button.textContent='Pobieranie PDF…';
  try{
+  if(!a.publisher||!a.year||!a.pos)throw Error('Wynik ELI nie zawiera danych potrzebnych do pobrania pliku.');
   const base=`https://api.sejm.gov.pl/eli/acts/${encodeURIComponent(a.publisher)}/${a.year}/${a.pos}`;
-  const detail=await (await fetch(base,{headers:{Accept:'application/json'}})).json();
-  let blob=null,text='',filename=(detail.texts||[]).find(x=>x.type==='I'&&x.fileName?.toLowerCase().endsWith('.pdf'))?.fileName||(detail.texts||[]).find(x=>x.fileName?.toLowerCase().endsWith('.pdf'))?.fileName||`${a.publisher}_${a.year}_${a.pos}.pdf`;
-  if(detail.textHTML){try{let hr=await fetch(base+'/text.html',{headers:{Accept:'text/html'}});if(hr.ok){let html=await hr.text();text=new DOMParser().parseFromString(html,'text/html').body.innerText.trim()}}catch(e){}}
-  if(detail.textPDF){let pr=await fetch(base+'/text.pdf',{headers:{Accept:'application/octet-stream'}});if(pr.ok)blob=await pr.blob()}
-  if(!blob)throw Error('Źródło nie udostępniło oryginalnego PDF. Nie zapisano tekstowej kopii aktu.');
-  const chosenCategory=$('downloadCategory')?.value;
-  const defaultCat=categories.includes(chosenCategory)?chosenCategory:(categories[0]||'Pozostałe akty');
-  const item={id:crypto.randomUUID(),name:a.title,category:defaultCat,kind:a.type||'Akt prawny',note:'Pobrano z oficjalnej bazy ELI. '+(a.displayAddress||'')+'; status: '+(a.status||'brak danych')+'.',filename:filename,type:'application/pdf',blob,text,added:Date.now(),source:'ELI',sourceUrl:`https://eli.gov.pl/eli/${a.ELI}/ogl`,eli:a.ELI,legalStatus:a.status||'',changeDate:detail.changeDate||a.changeDate||''};
-  await put(STORE,item);await refresh();alert('Akt został pobrany i zapisany w bibliotece GRLEX SW. Treść będzie dostępna w wyszukiwarce.');button.textContent='Pobrano ✓';
- }catch(e){alert('Nie udało się pobrać aktu: '+e.message);button.disabled=false;button.textContent='Pobierz do biblioteki'}
+  const detailResponse=await fetch(base,{headers:{Accept:'application/json'}});
+  if(!detailResponse.ok)throw Error('Nie udało się pobrać metadanych aktu (HTTP '+detailResponse.status+').');
+  const detail=await detailResponse.json();
+  if(detail.textPDF===false)throw Error('ELI informuje, że ten akt nie ma udostępnionego tekstu PDF.');
+  const pdfUrl=base+'/text.pdf';
+  const pdfResponse=await fetch(pdfUrl,{headers:{Accept:'application/octet-stream'}});
+  if(!pdfResponse.ok)throw Error('ELI nie udostępniło pliku PDF (HTTP '+pdfResponse.status+').');
+  const blob=await pdfResponse.blob(),signature=new Uint8Array(await blob.slice(0,5).arrayBuffer());
+  if(String.fromCharCode(...signature)!=='%PDF-')throw Error('Odpowiedź ELI nie jest prawidłowym plikiem PDF.');
+  const listed=(detail.texts||[]).find(x=>/\.pdf$/i.test(x.fileName||''))?.fileName;
+  const filename=listed||`${a.publisher}_${a.year}_${a.pos}.pdf`;
+  const file=new File([blob],filename,{type:'application/pdf'});
+  const pageTexts=await extractPdfPages(file),text=pageTexts.join('\n');
+  const category=$('downloadCategory')?.value;
+  const chosenCategory=categories.includes(category)?category:(categories[0]||'Pozostałe akty');
+  const item={id:crypto.randomUUID(),name:detail.title||a.title,category:chosenCategory,kind:detail.type||a.type||'Akt prawny',note:'Pobrano z oficjalnej bazy ELI. '+(detail.displayAddress||a.displayAddress||'')+'; status: '+(detail.status||a.status||'brak danych')+'.',filename,type:'application/pdf',blob,text,pageTexts,added:Date.now(),source:'ELI',sourceUrl:a.ELI?'https://eli.gov.pl/eli/'+a.ELI+'/ogl':pdfUrl,eli:a.ELI||'',legalStatus:detail.status||a.status||'',changeDate:detail.changeDate||a.changeDate||''};
+  await put(STORE,item);await refresh();
+  alert('Gotowe. Oryginalny PDF zapisano bezpośrednio w bibliotece GRLEX SW. '+(pageTexts.length?'Tekst stron dodano do wyszukiwarki.':'PDF zapisano; tekstowa warstwa nie została odczytana.'));
+  button.textContent='Pobrano ✓';
+ }catch(e){alert('Nie udało się pobrać aktu: '+e.message);button.disabled=false;button.textContent=original;}
 }
 function backup(){show(`<h2>Kopia biblioteki</h2><div class="notice">Kopia zawiera dokumenty, zakładki, notatki i tekst indeksu. Plik może być duży. Przechowuj go w bezpiecznym miejscu.</div><div class="actions"><button id="makeBackup">Eksportuj całą bibliotekę</button><button class="secondary" id="restoreBackup">Importuj kopię</button></div><p class="muted small">Eksport tworzy jeden plik JSON, który możesz przesłać na drugi telefon i zaimportować w GRLEX SW.</p>`);$('makeBackup').onclick=async()=>{let payload={app:'GRLEX SW',version:1,exported:new Date().toISOString(),categories,docs:docs.map(d=>({...d,blobData:null}))};for(let i=0;i<docs.length;i++){payload.docs[i].blobData=await blobToDataURL(docs[i].blob)}let b=new Blob([JSON.stringify(payload)],{type:'application/json'});await shareBlob(b,'GRLEX_SW_kopia.json','application/json')};$('restoreBackup').onclick=()=>$('backupPicker').click();}
 function blobToDataURL(blob){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob)})}
