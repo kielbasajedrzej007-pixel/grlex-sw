@@ -29,13 +29,17 @@ h2{font-size:19px;margin:22px 0 12px}.muted{color:var(--muted)}.small{font-size:
 .notice{background:#edf5ff;border:1px solid #d5e6ff;color:#21456f;border-radius:12px;padding:11px;font-size:12px;line-height:1.45;margin:12px 0}
 .onlineResult{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;margin:9px 0}.onlineResult h3{font-size:14px;margin:0 0 7px}.onlineResult p{font-size:12px;color:var(--muted);margin:4px 0}.onlineResult .actions{margin-top:9px}
 #readerText{white-space:pre-wrap;line-height:1.55;max-height:60vh;overflow:auto;font-size:14px}
-.pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}.pdf-zoom{display:flex;align-items:center;gap:7px;width:100%;font-size:12px;color:#334155}.pdf-zoom input{flex:1;min-width:110px;width:auto;padding:0;accent-color:#172b46}.pdf-zoom-value{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
-.pdf-frame{height:68vh;max-height:680px;overflow:auto;overflow-x:auto;overflow-y:auto;background:#e8edf3;padding:8px;overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#718096 #dce3eb}
+.pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}
+.pdf-frame{height:65vh;min-height:320px;overflow:auto;overflow-x:auto;overflow-y:auto;background:#e8edf3;padding:8px;overscroll-behavior:contain;border:1px solid #cbd5e1;scrollbar-width:thin;scrollbar-color:#64748b #dbe3ec}
 .pdf-page{position:relative;margin:12px auto;background:#fff;box-shadow:0 2px 12px #172b4622;overflow:hidden;flex:none}
 .pdf-page canvas{display:block;max-width:none;height:auto}
-.pdf-text-layer{position:absolute;inset:0;overflow:hidden;user-select:text}
+.pdf-text-layer{position:absolute;inset:0;overflow:hidden;user-select:text;pointer-events:none}
 .pdf-text-layer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;line-height:1}
-.pdf-text-layer span.hit{background:#ffeb3b;color:transparent;outline:1px solid #e0a800}
+.pdf-text-layer span.hit{background:rgba(255,235,59,.22);color:transparent;outline:1px solid rgba(224,168,0,.45)}
+.pdf-controls{display:grid;grid-template-columns:1fr;gap:5px;margin:6px 0 10px;padding:8px;background:#f1f5f9;border-radius:10px}
+.pdf-controls label{display:flex;align-items:center;gap:8px;font-size:12px;color:#334155}
+.pdf-controls input{flex:1;min-width:80px;accent-color:#172b46}
+.pdf-controls output{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
 
 footer{text-align:center;color:#8a96a7;font-size:11px;margin-top:25px}
 @media(min-width:650px){.modal{align-items:center}.sheet{border-radius:18px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -84,13 +88,34 @@ async function refresh(){categories=(await all(CAT)).map(x=>x.name);docs=await a
   for(const d of docs){if(d.type!=='application/pdf' && !(d.filename||'').toLowerCase().endsWith('.pdf')) await del(STORE,d.id);}
   localStorage.setItem('grlex-pdf-only-cleanup-v1','1');docs=await all(STORE);
  }if(!categories.length){for(const c of ['Służba Więzienna','Kodeksy','Ustawy','Rozporządzenia','Zarządzenia','Pozostałe akty'])await put(CAT,{name:c});categories=(await all(CAT)).map(x=>x.name)}render()}
+function locateProvision(text, query){
+ const s=String(text||'').replace(/\s+/g,' ');
+ const q=String(query||'').trim();
+ let at=q?s.toLocaleLowerCase('pl').indexOf(q.toLocaleLowerCase('pl')):-1;
+ if(at<0 && q){
+  const first=q.split(/\s+/)[0]; at=s.toLocaleLowerCase('pl').indexOf(first.toLocaleLowerCase('pl'));
+ }
+ if(at<0)at=s.length;
+ const before=s.slice(0,at);
+ const patterns=[
+  ['artykuł',/\bArt\.\s*\d+[a-z]?\b/gi],
+  ['paragraf',/§\s*\d+[a-z]?\b/gi],
+  ['ustęp',/\bust\.\s*\d+[a-z]?\b/gi],
+  ['punkt',/\bpkt\.?\s*\d+[a-z]?\b/gi],
+  ['litera',/\blit\.?\s*[a-z]\b/gi]
+ ];
+ const found=[];
+ for(const [kind,rx] of patterns){let m,last='';while((m=rx.exec(before))!==null)last=m[0].replace(/\s+/g,' ').trim();if(last)found.push(last.replace(/^Art\./i,'art.').replace(/^ust\./i,'ust.').replace(/^pkt\.?/i,'pkt.').replace(/^lit\.?/i,'lit.'));}
+ // Keep only markers that can reasonably identify the current provision.
+ return found.join(' · ');
+}
 function render(){
  $('categoryTiles').innerHTML=categories.map(c=>`<button class="tile" data-cat="${esc(c)}"><span class="ico">📁</span><span class="grow"><strong>${esc(c)}</strong><small>${docs.filter(d=>d.category===c).length} dokumentów</small></span>›</button>`).join('');
  $('docCount').textContent=docs.length+' dokumentów';
  let q=$('search').value.trim().toLocaleLowerCase('pl');
  let cats=['Wszystkie',...categories];$('categoryFilters').innerHTML=cats.map(c=>`<button class="pill ${selectedCat===c?'active':''}" data-filter="${esc(c)}">${esc(c)}</button>`).join('');
  let found=docs.filter(d=>(selectedCat==='Wszystkie'||d.category===selectedCat)&&(!q||(d.name+' '+d.text+' '+d.category).toLocaleLowerCase('pl').includes(q)));
- $('results').innerHTML=found.length?found.sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(d=>{let page=(d.pageTexts||[]).findIndex(t=>q&&t.toLocaleLowerCase('pl').includes(q));let hit=page>=0?`<p>Wynik na stronie ${page+1}: <mark>${esc(q)}</mark></p>`:'';return `<article class="doc"><div class="row"><span style="font-size:22px">📕</span><div class="grow"><h3>${esc(d.name)}</h3><p>${esc(d.category)} · ${esc(d.kind||'Akt prawny')}</p>${hit}</div><button class="ghost" data-open="${d.id}" data-query="${esc(q)}" data-page="${page>=0?page+1:1}">Otwórz</button></div><div class="actions"><button class="secondary" data-share="${d.id}">Udostępnij / eksport</button><button class="ghost" data-edit="${d.id}">Edytuj</button><button class="danger" data-delete="${d.id}">Usuń</button></div></article>`}).join(''):'<div class="empty"><b>Brak dokumentów</b>Dodaj oryginalny PDF albo zmień kryteria wyszukiwania.</div>';
+ $('results').innerHTML=found.length?found.sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(d=>{let page=(d.pageTexts||[]).findIndex(t=>q&&t.toLocaleLowerCase('pl').includes(q));let provision=page>=0?locateProvision(d.pageTexts[page],q):'';let hit=page>=0?`<p>Wynik na stronie ${page+1}${provision?' · '+esc(provision):''}: <mark>${esc(q)}</mark></p>`:'';return `<article class="doc"><div class="row"><span style="font-size:22px">📕</span><div class="grow"><h3>${esc(d.name)}</h3><p>${esc(d.category)} · ${esc(d.kind||'Akt prawny')}</p>${hit}</div><button class="ghost" data-open="${d.id}" data-query="${esc(q)}" data-page="${page>=0?page+1:1}">Otwórz</button></div><div class="actions"><button class="secondary" data-share="${d.id}">Udostępnij / eksport</button><button class="ghost" data-edit="${d.id}">Edytuj</button><button class="danger" data-delete="${d.id}">Usuń</button></div></article>`}).join(''):'<div class="empty"><b>Brak dokumentów</b>Dodaj oryginalny PDF albo zmień kryteria wyszukiwania.</div>';
 }
 function show(html){$('modalBody').innerHTML=html;$('modal').classList.add('show')}
 function hide(){$('modal').classList.remove('show');pendingFile=null}
@@ -118,18 +143,15 @@ async function openDoc(id, query='', preferredPage=1){
  let d=docs.find(x=>x.id===id);if(!d)return;activeDoc=d;
  const isPdf=d.type==='application/pdf'||(d.filename||'').toLowerCase().endsWith('.pdf');
  if(!isPdf){show(`<h2>${esc(d.name)}</h2><div class="notice">Dokument nie jest oryginalnym PDF-em i nie będzie wyświetlany jako akt prawny.</div><button id="readerClose">Wróć</button>`);$('readerClose').onclick=hide;return;}
- show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><button class="secondary" id="pdfPrev">Poprzednia</button><span id="pdfPageLabel">Ładowanie…</span><button class="secondary" id="pdfNext">Następna</button><div class="pdf-zoom"><span>Pomniejsz</span><input id="pdfZoom" type="range" min="50" max="200" step="5" value="100" aria-label="Powiększenie PDF"><span>Powiększ</span><span class="pdf-zoom-value" id="pdfZoomValue">100%</span></div></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
+ show(`<h2>${esc(d.name)}</h2><p class="muted small">${esc(d.category)} · Oryginalny PDF</p><div class="pdf-toolbar"><button class="secondary" id="pdfPrev">Poprzednia</button><span id="pdfPageLabel">Ładowanie…</span><button class="secondary" id="pdfNext">Następna</button></div><div class="pdf-controls"><label>Powiększenie <input id="pdfZoom" type="range" min="50" max="200" step="5" value="100"><output id="pdfZoomValue">100%</output></label><label>Przesuwanie poziome <input id="pdfScrollX" type="range" min="0" max="100" value="0"><output id="pdfScrollXValue">0%</output></label><label>Przesuwanie pionowe <input id="pdfScrollY" type="range" min="0" max="100" value="0"><output id="pdfScrollYValue">0%</output></label></div><div class="pdf-frame" id="pdfFrame"><div id="pdfPages"></div></div><div class="actions"><button id="readerShare">Udostępnij PDF</button><button class="ghost" id="readerClose">Wróć</button></div>`);
  $('readerClose').onclick=hide;$('readerShare').onclick=()=>shareDoc(id);
  if(!window.pdfjsLib){$('pdfPageLabel').textContent='Czytnik PDF niedostępny — sprawdź internet.';return;}
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:await d.blob.arrayBuffer()}).promise;}catch(e){$('pdfPageLabel').textContent='Błąd PDF: '+e.message;return;}
- let pageNo=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1)),fitScale=1,scale=1,busy=false;
- const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom'),zoomValue=$('pdfZoomValue');
- const firstPage=await pdf.getPage(pageNo);
- const firstViewport=firstPage.getViewport({scale:1});
- fitScale=Math.min(1.15,Math.max(.35,(frame.clientWidth-16)/firstViewport.width));
- function setZoom(v){scale=fitScale*(Number(v)/100);zoom.value=String(v);zoomValue.textContent=v+'%';}
- setZoom(100);
+ let pageNo=Math.max(1,Math.min(pdf.numPages,Number(preferredPage)||1)),baseScale=1.15,scale=1.15,busy=false;
+ const frame=$('pdfFrame'),pages=$('pdfPages'),zoom=$('pdfZoom'),zx=$('pdfScrollX'),zy=$('pdfScrollY');
+ function syncScroll(){let mx=Math.max(0,frame.scrollWidth-frame.clientWidth),my=Math.max(0,frame.scrollHeight-frame.clientHeight);zx.max=String(mx);zy.max=String(my);zx.value=String(Math.round(frame.scrollLeft));zy.value=String(Math.round(frame.scrollTop));$('pdfScrollXValue').textContent=mx?Math.round(frame.scrollLeft/mx*100)+'%':'0%';$('pdfScrollYValue').textContent=my?Math.round(frame.scrollTop/my*100)+'%':'0%';}
+ frame.onscroll=syncScroll;zx.oninput=()=>{frame.scrollLeft=Number(zx.value);syncScroll()};zy.oninput=()=>{frame.scrollTop=Number(zy.value);syncScroll()};
  async function draw(n){
   if(busy)return;busy=true;pageNo=n;$('pdfPageLabel').textContent=`Strona ${n} z ${pdf.numPages}`;pages.innerHTML='';
   try{
@@ -139,12 +161,12 @@ async function openDoc(id, query='', preferredPage=1){
    await page.render({canvasContext:ctx,viewport:vp,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
    let tc=await page.getTextContent(),layer=document.createElement('div');layer.className='pdf-text-layer';wrap.appendChild(layer);
    for(let it of tc.items){if(!it.str)continue;let tr=pdfjsLib.Util.transform(vp.transform,it.transform),sp=document.createElement('span');sp.textContent=it.str;sp.style.left=tr[4]+'px';sp.style.top=(tr[5]-Math.abs(tr[3]))+'px';sp.style.fontSize=Math.max(5,Math.hypot(tr[2],tr[3]))+'px';sp.style.width=(it.width*scale)+'px';sp.style.height=(it.height*scale)+'px';if(query&&it.str.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))sp.classList.add('hit');layer.appendChild(sp);}
-   frame.scrollTop=0;frame.scrollLeft=0;
-  }catch(e){$('pdfPageLabel').textContent='Nie udało się wyrenderować strony: '+e.message;}
+   frame.scrollTop=0;frame.scrollLeft=0;requestAnimationFrame(syncScroll);
+  }catch(e){$('pdfPageLabel').textContent='Błąd wyświetlania PDF: '+e.message;}
   finally{busy=false;}
  }
  $('pdfPrev').onclick=()=>draw(Math.max(1,pageNo-1));$('pdfNext').onclick=()=>draw(Math.min(pdf.numPages,pageNo+1));
- zoom.oninput=()=>{setZoom(zoom.value);draw(pageNo)};
+ zoom.oninput=()=>{scale=baseScale*(Number(zoom.value)/100);$('pdfZoomValue').textContent=zoom.value+'%';draw(pageNo)};
  await draw(pageNo);
 }
 async function shareBlob(blob,name,type){let file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);alert('Plik pobrany. Możesz go teraz wysłać z telefonu.');}
@@ -194,6 +216,6 @@ $('search').oninput=()=>{selectedCat='Wszystkie';render()};$('clearSearch').oncl
 $('addDocTop').onclick=addDocForm;$('closeModal').onclick=hide;$('modal').onclick=e=>{if(e.target===$('modal'))hide()};
 document.addEventListener('click',e=>{let t=e.target.closest('[data-cat],[data-filter],[data-open],[data-share],[data-edit],[data-delete]');if(!t)return;if(t.dataset.cat){selectedCat=t.dataset.cat;$('search').value='';render()}if(t.dataset.filter){selectedCat=t.dataset.filter;render()}if(t.dataset.open)openDoc(t.dataset.open,t.dataset.query||'',Number(t.dataset.page||1));if(t.dataset.share)shareDoc(t.dataset.share);if(t.dataset.edit)editDoc(t.dataset.edit);if(t.dataset.delete){let d=docs.find(x=>x.id===t.dataset.delete);if(confirm('Usunąć dokument „'+d.name+'” z tego telefonu?'))del(STORE,d.id).then(refresh)}});
 document.querySelectorAll('.bottom button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.page==='categories')manageCats();if(b.dataset.page==='backup')backup();if(b.dataset.page==='internet')internetSearchPage();if(b.dataset.page==='home'){hide();selectedCat='Wszystkie';render()}});
-(async()=>{try{db=await openDB();await refresh();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=5',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});}catch(e){alert('Nie udało się uruchomić lokalnej bazy danych: '+e.message)}})();
+(async()=>{try{db=await openDB();await refresh();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=8',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});}catch(e){alert('Nie udało się uruchomić lokalnej bazy danych: '+e.message)}})();
 </script>
 </body></html>
